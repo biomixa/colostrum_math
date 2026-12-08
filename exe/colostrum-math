@@ -1,0 +1,33 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "optparse"
+require_relative "../lib/colostrum_math"
+
+opts = {}
+OptionParser.new do |o|
+  o.banner = "Usage: colostrum-math --jar GRAMS --serving GRAMS [--price USD] [--igg PCT] [--per-day GRAMS] [--opened YYYY-MM-DD] [--scoop GRAMS]"
+  o.on("--jar G", Float) { |v| opts[:jar] = v }
+  o.on("--serving G", Float) { |v| opts[:serving] = v }
+  o.on("--price USD", Float) { |v| opts[:price] = v }
+  o.on("--igg PCT", Float) { |v| opts[:igg] = v }
+  o.on("--per-day G", Float) { |v| opts[:per_day] = v }
+  o.on("--opened DATE", String) { |v| opts[:opened] = v }
+  o.on("--scoop G", Float) { |v| opts[:scoop] = v }
+  o.on("-v", "--version") { puts ColostrumMath::VERSION; exit }
+end.parse!
+
+abort "need --jar and --serving (see --help)" unless opts[:jar] && opts[:serving]
+
+begin
+  cm = ColostrumMath
+  fmt = ->(x) { x == x.floor ? x.to_i.to_s : x.to_s }
+  puts format("%-20s%s", "servings per jar:", cm.servings_per_jar(opts[:jar], opts[:serving]))
+  puts format("%-20s%s", "runs out on:", cm.runout_date(opts[:jar], opts[:per_day] || opts[:serving], opts[:opened]))
+  puts format("%-20s$%.2f", "cost per serving:", cm.cost_per_serving(opts[:price], opts[:jar], opts[:serving])) if opts[:price]
+  puts format("%-20s%s g", "IgG per serving:", fmt.call(cm.igg_grams(opts[:serving], opts[:igg]))) if opts[:igg]
+  puts format("%-20s$%.2f", "cost per g of IgG:", cm.cost_per_gram_igg(opts[:price], opts[:jar], opts[:igg])) if opts[:price] && opts[:igg]
+  puts format("%-20s%s", "scoops per serving:", fmt.call(cm.scoops_for(opts[:serving], opts[:scoop]))) if opts[:scoop]
+rescue RangeError => e
+  abort "colostrum-math: #{e.message}"
+end
